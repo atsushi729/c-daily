@@ -59,6 +59,23 @@ a:hover { text-decoration: underline; }
 }
 .site-header h1 { font-size: 16px; font-weight: 600; color: var(--text); }
 .site-header .back { font-size: 13px; color: var(--muted); }
+.site-header .nav { margin-left: auto; display: flex; gap: 16px; font-size: 13px; }
+.site-header .nav a { color: var(--muted); }
+.site-header .nav a.active { color: var(--text); font-weight: 600; }
+
+/* Summary */
+.tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+.tab {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.tab.active { background: var(--surface2); color: var(--text); }
+.bar-cell { width: 25%; }
+.cost-bar { height: 8px; border-radius: 4px; background: var(--h3); }
+a.day { display: block; }
 
 main { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
 
@@ -301,6 +318,15 @@ def _page(title: str, body: str) -> str:
 </html>"""
 
 
+def _nav(active: str) -> str:
+    links = [("overview", "/", "Overview"), ("summary", "/summary", "Summary")]
+    items = "".join(
+        f'<a class="{"active" if key == active else ""}" href="{href}">{label}</a>'
+        for key, href, label in links
+    )
+    return f'<nav class="nav">{items}</nav>'
+
+
 def _fmt_tokens(n: int) -> str:
     return f"{n:,}" if n else "—"
 
@@ -348,7 +374,12 @@ def _build_calendar(heatmap: dict[str, float], days: int = 90) -> str:
             cost = heatmap.get(ds, 0.0)
             level = _cost_to_level(cost)
             tip = f"{ds}: {_fmt_cost(cost)}" if cost > 0 else ds
-            cells.append(f'<div class="day level-{level}" title="{tip}"></div>')
+            if cost > 0:
+                cells.append(
+                    f'<a class="day level-{level}" title="{tip}" href="/summary/{ds}"></a>'
+                )
+            else:
+                cells.append(f'<div class="day level-{level}" title="{tip}"></div>')
         current += timedelta(days=1)
 
     legend = (
@@ -411,6 +442,7 @@ def index_html(heatmap: dict[str, float], projects: list[dict[str, Any]]) -> str
     body = """
 <header class="site-header">
   <h1>c-daily insights</h1>
+  {nav}
 </header>
 <main>
   <section>
@@ -421,7 +453,7 @@ def index_html(heatmap: dict[str, float], projects: list[dict[str, Any]]) -> str
     <h2>Projects</h2>
     {table}
   </section>
-</main>""".format(calendar=calendar_html, table=table)
+</main>""".format(calendar=calendar_html, table=table, nav=_nav("overview"))
 
     return _page("Overview", body)
 
@@ -479,6 +511,7 @@ def project_html(detail: dict[str, Any]) -> str:
 <header class="site-header">
   <a class="back" href="/">← All projects</a>
   <h1>{name}</h1>
+  {nav}
 </header>
 <main>
   {cards}
@@ -486,7 +519,7 @@ def project_html(detail: dict[str, Any]) -> str:
     <h2>Sessions</h2>
     {table}
   </section>
-</main>""".format(name=_html_lib.escape(name), cards=cards, table=table)
+</main>""".format(name=_html_lib.escape(name), cards=cards, table=table, nav=_nav("overview"))
 
     return _page(_html_lib.escape(name), body)
 
@@ -604,6 +637,7 @@ def session_html(project_name: str, meta: "Any", diffs: "list[Any] | None" = Non
 <header class="site-header">
   <a class="back" href="{project_href}">← {project_name}</a>
   <h1>{date_str} {time_str}</h1>
+  {nav}
 </header>
 <main>
   {meta}
@@ -618,9 +652,137 @@ def session_html(project_name: str, meta: "Any", diffs: "list[Any] | None" = Non
         time_str=time_str,
         meta=session_meta_html,
         messages=messages_html,
+        nav=_nav("overview"),
     )
 
     return _page(f"{_html_lib.escape(project_name)} / {date_str}", body)
+
+
+# ---------------------------------------------------------------------------
+# Summary pages
+# ---------------------------------------------------------------------------
+
+def _totals_cards(t: dict[str, Any]) -> str:
+    cards = [
+        ("Sessions", str(t["sessions"]), ""),
+        ("Input Tokens", _fmt_tokens(t["input_tokens"]), ""),
+        ("Output Tokens", _fmt_tokens(t["output_tokens"]), ""),
+        ("Total Tokens", _fmt_tokens(t["total_tokens"]), ""),
+        ("Total Cost", _fmt_cost(t["cost_usd"]), " green"),
+    ]
+    return (
+        '<div class="stat-cards">'
+        + "".join(
+            f'<div class="stat-card"><div class="label">{label}</div>'
+            f'<div class="value{cls}">{value}</div></div>'
+            for label, value, cls in cards
+        )
+        + "</div>"
+    )
+
+
+def _token_cells(r: dict[str, Any]) -> str:
+    return (
+        f'<td class="num">{r["sessions"]}</td>'
+        f'<td class="num">{_fmt_tokens(r["input_tokens"])}</td>'
+        f'<td class="num">{_fmt_tokens(r["output_tokens"])}</td>'
+        f'<td class="num">{_fmt_tokens(r["total_tokens"])}</td>'
+        f'<td class="num">{_fmt_cost(r["cost_usd"])}</td>'
+    )
+
+
+_TOKEN_HEADERS = (
+    "<th>Sessions</th><th>Input</th><th>Output</th><th>Total</th><th>Cost</th>"
+)
+
+
+def summary_html(rows: list[dict[str, Any]], view: str) -> str:
+    """Render the daily or monthly summary table."""
+    monthly = view == "monthly"
+    tabs = (
+        '<div class="tabs">'
+        f'<a class="tab{"" if monthly else " active"}" href="/summary">Daily</a>'
+        f'<a class="tab{" active" if monthly else ""}" href="/summary?view=monthly">Monthly</a>'
+        "</div>"
+    )
+
+    if rows:
+        totals = {
+            k: sum(r[k] for r in rows)
+            for k in ("sessions", "input_tokens", "output_tokens", "total_tokens", "cost_usd")
+        }
+        max_cost = max(r["cost_usd"] for r in rows)
+        trs = []
+        for r in rows:
+            pct = r["cost_usd"] / max_cost * 100 if max_cost > 0 else 0
+            key = _html_lib.escape(r["key"])
+            trs.append(
+                "<tr>"
+                f'<td><a href="/summary/{key}">{key}</a></td>'
+                f"{_token_cells(r)}"
+                f'<td class="bar-cell"><div class="cost-bar" style="width:{pct:.0f}%"></div></td>'
+                "</tr>"
+            )
+        content = (
+            _totals_cards(totals)
+            + '<table class="data-table"><thead><tr>'
+            + f'<th>{"Month" if monthly else "Date"}</th>{_TOKEN_HEADERS}<th></th>'
+            + f'</tr></thead><tbody>{"".join(trs)}</tbody></table>'
+        )
+    else:
+        content = '<p class="empty">No sessions in this period.</p>'
+
+    title = "Monthly" if monthly else "Daily — last 90 days"
+    body = f"""
+<header class="site-header">
+  <h1>Summary</h1>
+  {_nav("summary")}
+</header>
+<main>
+  {tabs}
+  <section>
+    <h2>{title}</h2>
+    {content}
+  </section>
+</main>"""
+    return _page("Summary", body)
+
+
+def breakdown_html(breakdown: dict[str, Any]) -> str:
+    """Render per-project totals for one day or month."""
+    period = _html_lib.escape(breakdown["period"])
+    back = "/summary?view=monthly" if breakdown["kind"] == "month" else "/summary"
+
+    if breakdown["projects"]:
+        trs = "".join(
+            "<tr>"
+            f'<td><a href="/project/{quote(p["name"])}">{_html_lib.escape(p["name"])}</a></td>'
+            f"{_token_cells(p)}"
+            "</tr>"
+            for p in breakdown["projects"]
+        )
+        table = (
+            '<table class="data-table"><thead><tr>'
+            f"<th>Project</th>{_TOKEN_HEADERS}"
+            f"</tr></thead><tbody>{trs}</tbody></table>"
+        )
+    else:
+        table = '<p class="empty">No sessions in this period.</p>'
+
+    body = f"""
+<header class="site-header">
+  <a class="back" href="{back}">← Summary</a>
+  <h1>{period}</h1>
+  {_nav("summary")}
+</header>
+<main>
+  {_totals_cards(breakdown["totals"])}
+  <section>
+    <h2>By project</h2>
+    {table}
+  </section>
+</main>"""
+    return _page(f"Summary {period}", body)
 
 
 # ---------------------------------------------------------------------------
@@ -632,6 +794,7 @@ def not_found_html(path: str) -> str:
 <header class="site-header">
   <a class="back" href="/">← Back</a>
   <h1>Not found</h1>
+  {_nav("")}
 </header>
 <main>
   <p class="empty">No page at <code>{_html_lib.escape(path)}</code></p>

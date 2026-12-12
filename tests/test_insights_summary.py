@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from cdl.insights._templates import breakdown_html, index_html, summary_html
 from cdl.insights.extractor import daily_summary, monthly_summary, period_breakdown
 
 
@@ -134,3 +135,78 @@ def test_missing_dir_returns_empty(tmp_path):
     missing = tmp_path / "nope"
     assert daily_summary(claude_dir=missing) == []
     assert monthly_summary(claude_dir=missing) == []
+
+
+# ---------------------------------------------------------------------------
+# Templates
+# ---------------------------------------------------------------------------
+
+
+def _row(key: str, cost: float) -> dict:
+    return {
+        "key": key,
+        "sessions": 1,
+        "input_tokens": 100,
+        "output_tokens": 20,
+        "total_tokens": 120,
+        "cost_usd": cost,
+    }
+
+
+def test_summary_html_daily_rows_link_to_breakdown():
+    html = summary_html([_row("2026-12-12", 0.84)], "daily")
+    assert 'href="/summary/2026-12-12"' in html
+    assert "$0.8400" in html
+    assert 'class="tab active" href="/summary"' in html
+
+
+def test_summary_html_monthly_tab():
+    html = summary_html([_row("2026-12", 1.0)], "monthly")
+    assert 'href="/summary/2026-12"' in html
+    assert 'class="tab active" href="/summary?view=monthly"' in html
+    assert 'class="tab" href="/summary"' in html
+
+
+def test_summary_html_empty():
+    html = summary_html([], "daily")
+    assert "No sessions" in html
+
+
+def test_summary_html_bar_widths():
+    html = summary_html([_row("2026-12-12", 1.0), _row("2026-12-11", 0.5)], "daily")
+    assert "width:100%" in html
+    assert "width:50%" in html
+
+
+def test_summary_html_zero_cost_no_crash():
+    html = summary_html([_row("2026-12-12", 0.0)], "daily")
+    assert "width:0%" in html
+
+
+def test_breakdown_html_escapes_project_name():
+    totals = {k: v for k, v in _row("x", 1.0).items() if k != "key"}
+    breakdown = {
+        "period": "2026-12-12",
+        "kind": "day",
+        "totals": totals,
+        "projects": [{"name": "a<b & c", **totals}],
+    }
+    html = breakdown_html(breakdown)
+    assert "a&lt;b &amp; c" in html
+    assert 'href="/project/a%3Cb%20%26%20c"' in html
+    assert "a<b & c" not in html
+
+
+def test_breakdown_html_month_back_link():
+    totals = {k: v for k, v in _row("x", 1.0).items() if k != "key"}
+    breakdown = {"period": "2026-12", "kind": "month", "totals": totals, "projects": []}
+    assert 'href="/summary?view=monthly"' in breakdown_html(breakdown)
+
+
+def test_index_html_has_nav():
+    assert 'href="/summary"' in index_html({}, [])
+
+
+def test_index_heatmap_active_day_links_to_breakdown():
+    today = date.today().isoformat()
+    assert f'href="/summary/{today}"' in index_html({today: 0.5}, [])
