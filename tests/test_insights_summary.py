@@ -210,3 +210,88 @@ def test_index_html_has_nav():
 def test_index_heatmap_active_day_links_to_breakdown():
     today = date.today().isoformat()
     assert f'href="/summary/{today}"' in index_html({today: 0.5}, [])
+
+
+# ---------------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------------
+
+_TOKEN = "test-token"
+
+
+@pytest.fixture
+def server(monkeypatch):
+    import threading
+    from http.server import HTTPServer
+
+    from cdl.insights import server as srv
+
+    calls: list[str] = []
+    monkeypatch.setattr(srv, "daily_summary", lambda: calls.append("daily") or [])
+    monkeypatch.setattr(srv, "monthly_summary", lambda: calls.append("monthly") or [])
+
+    def _breakdown(period):
+        calls.append(f"breakdown:{period}")
+        if period != "2026-12-12":
+            return None
+        totals = {k: v for k, v in _row("x", 1.0).items() if k != "key"}
+        return {"period": period, "kind": "day", "totals": totals, "projects": []}
+
+    monkeypatch.setattr(srv, "period_breakdown", _breakdown)
+    monkeypatch.setattr(srv._Handler, "access_token", _TOKEN)
+
+    httpd = HTTPServer(("127.0.0.1", 0), srv._Handler)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield httpd.server_address[1], calls
+    httpd.shutdown()
+    httpd.server_close()
+
+
+def _get(port: int, path: str, token: str | None = _TOKEN) -> int:
+    import urllib.error
+    import urllib.request
+
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}")
+    if token:
+        req.add_header("Cookie", f"cdl_token={token}")
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+def test_route_summary_default_daily(server):
+    port, calls = server
+    assert _get(port, "/summary") == 200
+    assert calls == ["daily"]
+
+
+def test_route_summary_monthly(server):
+    port, calls = server
+    assert _get(port, "/summary?view=monthly") == 200
+    assert calls == ["monthly"]
+
+
+def test_route_summary_unknown_view_falls_back(server):
+    port, calls = server
+    assert _get(port, "/summary?view=foo") == 200
+    assert calls == ["daily"]
+
+
+def test_route_breakdown_ok(server):
+    port, calls = server
+    assert _get(port, "/summary/2026-12-12") == 200
+    assert calls == ["breakdown:2026-12-12"]
+
+
+def test_route_breakdown_invalid_404(server):
+    port, _ = server
+    assert _get(port, "/summary/abc") == 404
+
+
+def test_route_summary_requires_token(server):
+    port, calls = server
+    assert _get(port, "/summary", token=None) == 403
+    assert calls == []

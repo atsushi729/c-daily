@@ -4,6 +4,8 @@ insights/server.py - Lightweight HTTP server for the cdl web UI.
 Routes:
     GET /                   → index page (activity heatmap + project list)
     GET /project/{name}     → project detail page
+    GET /summary            → daily summary (?view=monthly for monthly)
+    GET /summary/{period}   → per-project breakdown for YYYY-MM-DD or YYYY-MM
 """
 
 from __future__ import annotations
@@ -13,13 +15,18 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from cdl.insights._templates import (
+    breakdown_html,
     index_html,
     not_found_html,
     project_html,
     session_html,
+    summary_html,
 )
 from cdl.insights.extractor import (
     activity_heatmap,
+    daily_summary,
+    monthly_summary,
+    period_breakdown,
     project_detail,
     project_list,
     session_data,
@@ -84,6 +91,20 @@ class _Handler(BaseHTTPRequestHandler):
                     self._send_html(not_found_html(path), status=404)
                 else:
                     self._send_html(project_html(detail))
+
+        elif path == "/summary":
+            view = parse_qs(parsed.query).get("view", ["daily"])[0]
+            if view == "monthly":
+                self._send_html(summary_html(monthly_summary(), "monthly"))
+            else:
+                self._send_html(summary_html(daily_summary(), "daily"))
+
+        elif path.startswith("/summary/"):
+            breakdown = period_breakdown(path[len("/summary/") :])
+            if breakdown is None:
+                self._send_html(not_found_html(path), status=404)
+            else:
+                self._send_html(breakdown_html(breakdown))
 
         else:
             self._send_html(not_found_html(path), status=404)

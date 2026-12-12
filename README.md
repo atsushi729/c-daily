@@ -22,6 +22,7 @@ Just use Claude Code as usual. `cdl` captures each session automatically via a S
 - Zero-effort recording — no manual steps after setup
 - No external dependencies — Python standard library only
 - Browsable via TUI or web UI
+- Daily and monthly cost/token summaries in the web UI (`/summary`)
 
 ## Commands
 

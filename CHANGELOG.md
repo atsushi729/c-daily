@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Web UI: `/summary` page with daily and monthly cost/token totals (input/output split) and per-project breakdown; heatmap days link to it
+
 ### Planned
 - Linux (systemd timer) support
 - Automatic Git hook setup
