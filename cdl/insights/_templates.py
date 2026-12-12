@@ -19,90 +19,165 @@ from urllib.parse import quote
 _CSS = """
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* Shopify admin (Polaris-like) light theme */
 :root {
-  --bg:        #0d1117;
-  --surface:   #161b22;
-  --surface2:  #1c2128;
-  --border:    #30363d;
-  --text:      #c9d1d9;
-  --muted:     #8b949e;
-  --accent:    #58a6ff;
-  --green:     #3fb950;
+  --bg:        #f1f1f1;
+  --surface:   #ffffff;
+  --surface2:  #f7f7f7;
+  --border:    #ebebeb;
+  --text:      #303030;
+  --muted:     #616161;
+  --subtle:    #8a8a8a;
+  --accent:    #005bd3;
+  --green:     #29845a;
+  --topbar:    #1a1a1a;
+  --sidebar:   #ebebeb;
 
-  --h0: #161b22;
-  --h1: #0e4429;
-  --h2: #006d32;
-  --h3: #26a641;
-  --h4: #39d353;
+  /* Polaris-style card edge: hairline border, slightly darker bottom */
+  --card-border: rgba(0,0,0,.08);
+  --card-border-bottom: rgba(0,0,0,.14);
+  --card-shadow: 0 1px 0 0 rgba(26,26,26,.07);
+  /* Polaris-style secondary button bevel */
+  --btn-shadow:
+    inset 0 -1px 0 0 #b5b5b5,
+    inset 0 0 0 1px rgba(0,0,0,.10),
+    inset 0 .5px 0 1.5px #fff;
+
+  --h0: #ebebeb;
+  --h1: #c1f0d0;
+  --h2: #7ee0a0;
+  --h3: #29845a;
+  --h4: #0c5132;
 }
 
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 14px;
-  line-height: 1.6;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "San Francisco", "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 20px;
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 6px; }
 
-/* Layout */
-.site-header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 12px 24px;
+/* App shell: top bar + sidebar + content */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  height: 56px;
+  background: var(--topbar);
   display: flex;
   align-items: center;
-  gap: 16px;
+  padding: 0 16px;
+  gap: 10px;
 }
-.site-header h1 { font-size: 16px; font-weight: 600; color: var(--text); }
-.site-header .back { font-size: 13px; color: var(--muted); }
-.site-header .nav { margin-left: auto; display: flex; gap: 16px; font-size: 13px; }
-.site-header .nav a { color: var(--muted); }
-.site-header .nav a.active { color: var(--text); font-weight: 600; }
+.brand-name { font-weight: 650; font-size: 14px; color: #fff; letter-spacing: -.01em; }
 
-/* Summary */
-.tabs { display: flex; gap: 8px; margin-bottom: 20px; }
-.tab {
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 13px;
+.shell { display: flex; min-height: calc(100vh - 56px); }
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: var(--sidebar);
+  padding: 12px;
 }
-.tab.active { background: var(--surface2); color: var(--text); }
-.bar-cell { width: 25%; }
-.cost-bar { height: 8px; border-radius: 4px; background: var(--h3); }
+.sidebar .nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 68px; }
+.sidebar .nav a {
+  color: var(--text);
+  font-weight: 550;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.sidebar .nav a:hover { background: #e3e3e3; text-decoration: none; }
+.sidebar .nav a.active { background: var(--surface); font-weight: 650; }
+.content { flex: 1; min-width: 0; }
+
+/* Page header */
+.site-header {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 24px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.site-header h1 {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: var(--text);
+}
+.site-header .back {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--btn-shadow);
+}
+.site-header .back:hover { background: #fafafa; text-decoration: none; }
+.site-header .back:active { box-shadow: inset 0 1px 1px rgba(0,0,0,.15); }
+
+main { max-width: 1000px; margin: 0 auto; padding: 16px 24px 48px; }
+
+/* Card */
+section {
+  background: var(--surface);
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  border-bottom-color: var(--card-border-bottom);
+  box-shadow: var(--card-shadow);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+section h2 {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text);
+  padding: 12px 16px;
+}
+section > .calendar-wrap,
+section > .messages,
+section > .empty { margin: 0 16px 16px; }
+section > .stat-cards {
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  box-shadow: none;
+  margin: 0;
+}
+
+/* Summary tabs (Polaris segmented) */
+.tabs { display: flex; gap: 2px; margin-bottom: 12px; }
+.tab {
+  padding: 4px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.tab:hover { background: #e3e3e3; color: var(--text); text-decoration: none; }
+.tab.active { background: var(--surface); color: var(--text); box-shadow: var(--btn-shadow); }
+.bar-cell { width: 22%; }
+.cost-bar { height: 6px; border-radius: 3px; background: var(--h3); }
 a.day { display: block; }
 
-main { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
-
-/* Section */
-section { margin-bottom: 40px; }
-section h2 {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text);
-  margin-bottom: 16px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-}
-
 /* Calendar heatmap */
-.calendar-wrap { overflow-x: visible; }
+.calendar-wrap { overflow-x: auto; }
 .calendar {
   display: inline-grid;
-  grid-template-rows: repeat(7, 11px);
+  grid-template-rows: repeat(7, 12px);
   grid-auto-flow: column;
-  grid-auto-columns: 11px;
+  grid-auto-columns: 12px;
   gap: 3px;
-  padding: 4px 0 8px;
+  padding: 0 0 8px;
 }
 .day {
-  width: 11px; height: 11px;
-  border-radius: 2px;
+  width: 12px; height: 12px;
+  border-radius: 3px;
   background: var(--h0);
   cursor: default;
 }
@@ -116,12 +191,11 @@ section h2 {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-top: 4px;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--subtle);
 }
 .legend-cell {
-  width: 11px; height: 11px; border-radius: 2px;
+  width: 12px; height: 12px; border-radius: 3px;
   background: var(--h0);
 }
 .legend-cell.l1 { background: var(--h1); }
@@ -129,7 +203,7 @@ section h2 {
 .legend-cell.l3 { background: var(--h3); }
 .legend-cell.l4 { background: var(--h4); }
 
-/* Table */
+/* Table (Polaris IndexTable-like, flush to card edges) */
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -137,58 +211,86 @@ section h2 {
 }
 .data-table th {
   text-align: left;
-  padding: 8px 12px;
+  padding: 6px 12px;
   color: var(--muted);
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 550;
+  background: var(--surface2);
+  border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 .data-table td {
-  padding: 9px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
+  white-space: nowrap;
 }
+.data-table th:first-child, .data-table td:first-child { padding-left: 16px; }
+.data-table th:last-child,  .data-table td:last-child  { padding-right: 16px; }
+.data-table th.num, .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .data-table tr:last-child td { border-bottom: none; }
-.data-table tr:hover td { background: var(--surface2); }
-.data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.data-table .muted { color: var(--muted); font-size: 12px; }
+.data-table tbody tr:hover td { background: #fafafa; }
+.data-table .muted { color: var(--muted); }
+.data-table td a { color: var(--text); font-weight: 550; }
+.data-table td.muted { white-space: normal; min-width: 240px; }
+.data-table td.muted a { font-weight: 450; }
 
-/* Stat cards */
+/* Stat cards: one card split by hairlines (Shopify analytics bar) */
 .stat-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px;
-  margin-bottom: 32px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  background: var(--surface);
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  border-bottom-color: var(--card-border-bottom);
+  box-shadow: var(--card-shadow);
+  margin-bottom: 16px;
+  overflow: hidden;
 }
 .stat-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 16px;
+  padding: 12px 16px;
+  box-shadow: -1px 0 0 0 var(--border), 0 -1px 0 0 var(--border);
 }
-.stat-card .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-.stat-card .value { font-size: 22px; font-weight: 600; color: var(--text); }
-.stat-card .value.green { color: var(--green); }
+.stat-card .label { font-size: 12px; font-weight: 550; color: var(--muted); }
+.stat-card .value {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.stat-card .value.green { color: var(--text); }
 
 /* Empty state */
-.empty { color: var(--muted); font-size: 13px; padding: 24px 0; }
+.empty { color: var(--muted); font-size: 13px; padding: 24px 0; text-align: center; }
+main > .empty {
+  background: var(--surface);
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  border-bottom-color: var(--card-border-bottom);
+  box-shadow: var(--card-shadow);
+}
 
 /* Session detail */
 .session-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
-  margin-bottom: 28px;
-  padding: 14px 16px;
+  gap: 24px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  border-bottom-color: var(--card-border-bottom);
+  box-shadow: var(--card-shadow);
   font-size: 13px;
 }
 .session-meta span { color: var(--muted); }
-.session-meta span strong { color: var(--text); }
+.session-meta span strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.messages { display: flex; flex-direction: column; gap: 18px; padding: 8px 0; }
+.messages { display: flex; flex-direction: column; gap: 16px; }
 
 .msg {
   display: flex;
@@ -199,24 +301,20 @@ section h2 {
 .msg.assistant { align-self: flex-start; align-items: flex-start; }
 
 .msg-meta {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   display: flex;
   gap: 8px;
-  align-items: center;
-  margin-bottom: 5px;
+  align-items: baseline;
+  margin-bottom: 4px;
+  color: var(--text);
 }
-.msg-meta .ts { font-weight: 400; text-transform: none; letter-spacing: 0; opacity: 0.6; }
-
-.msg.user      .msg-meta { color: var(--accent); }
-.msg.assistant .msg-meta { color: var(--green); }
+.msg-meta .ts { font-weight: 400; color: var(--subtle); font-variant-numeric: tabular-nums; }
 
 .msg-bubble {
   padding: 10px 14px;
   font-size: 13px;
-  line-height: 1.75;
+  line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
   overflow-x: auto;
@@ -224,21 +322,21 @@ section h2 {
 }
 
 .msg.user .msg-bubble {
-  background: #1a2d4a;
-  border-radius: 14px 14px 4px 14px;
-  border: 1px solid #2a4a6e;
+  background: #f0f5ff;
+  border-radius: 12px 12px 4px 12px;
+  box-shadow: inset 0 0 0 1px #d4e2fb;
 }
 .msg.assistant .msg-bubble {
-  background: var(--surface);
-  border-radius: 14px 14px 14px 4px;
-  border: 1px solid var(--border);
+  background: var(--surface2);
+  border-radius: 12px 12px 12px 4px;
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 /* Diff view */
 .diff-list { display: flex; flex-direction: column; gap: 16px; }
 .diff-block {
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px #e3e3e3;
   overflow: hidden;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   font-size: 12px;
@@ -269,9 +367,9 @@ section h2 {
   line-height: 1.6;
   display: block;
 }
-.diff-line.diff-added   { background: #0d4a23; color: #56d364; }
-.diff-line.diff-removed { background: #4a0d0d; color: #f85149; }
-.diff-line.diff-hunk    { background: var(--surface2); color: var(--accent); }
+.diff-line.diff-added   { background: #edfdf3; color: #0c5132; }
+.diff-line.diff-removed { background: #fff1f0; color: #8e1f0b; }
+.diff-line.diff-hunk    { background: #f0f5ff; color: var(--accent); }
 .diff-line.diff-header  { color: var(--muted); }
 .diff-line.diff-context { color: var(--text); }
 .diff-empty { color: var(--muted); font-size: 13px; padding: 16px 0; }
@@ -280,8 +378,7 @@ section h2 {
 .inline-diff {
   align-self: flex-start;
   max-width: 90%;
-  margin-top: -10px;
-  margin-bottom: 6px;
+  margin-top: -8px;
 }
 .diff-summary {
   padding: 4px 14px 6px;
@@ -293,6 +390,13 @@ section h2 {
 .diff-dot   { color: var(--green); }
 .diff-tool  { color: var(--text); font-weight: 600; }
 .diff-path  { color: var(--muted); }
+
+@media (max-width: 768px) {
+  .shell { flex-direction: column; }
+  .sidebar { width: auto; padding: 8px 12px; }
+  .sidebar .nav { flex-direction: row; position: static; }
+  .site-header, main { padding-left: 16px; padding-right: 16px; }
+}
 """
 
 
@@ -303,7 +407,7 @@ section h2 {
 _ROLE_LABELS = {"user": "You", "assistant": "Claude", "tool_result": "Tool Result"}
 
 
-def _page(title: str, body: str) -> str:
+def _page(title: str, body: str, active: str = "") -> str:
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -313,7 +417,15 @@ def _page(title: str, body: str) -> str:
   <style>{_CSS}</style>
 </head>
 <body>
+<header class="topbar">
+  <span class="brand-name">c-daily</span>
+</header>
+<div class="shell">
+  <aside class="sidebar">{_nav(active)}</aside>
+  <div class="content">
 {body}
+  </div>
+</div>
 </body>
 </html>"""
 
@@ -329,6 +441,10 @@ def _nav(active: str) -> str:
 
 def _fmt_tokens(n: int) -> str:
     return f"{n:,}" if n else "—"
+
+
+def _fmt_count(n: int) -> str:
+    return f"{n:,}"
 
 
 def _fmt_cost(v: float) -> str:
@@ -417,10 +533,10 @@ def index_html(heatmap: dict[str, float], projects: list[dict[str, Any]]) -> str
             rows.append(
                 f'<tr>'
                 f'<td><a href="{href}">{_html_lib.escape(name)}</a></td>'
-                f'<td class="num">{p["sessions"]}</td>'
-                f'<td class="num">{p["turns"]}</td>'
-                f'<td class="num">{p["files_edited"]}</td>'
-                f'<td class="num">{p["commands_run"]}</td>'
+                f'<td class="num">{_fmt_count(p["sessions"])}</td>'
+                f'<td class="num">{_fmt_count(p["turns"])}</td>'
+                f'<td class="num">{_fmt_count(p["files_edited"])}</td>'
+                f'<td class="num">{_fmt_count(p["commands_run"])}</td>'
                 f'<td class="num">{_fmt_tokens(p["total_tokens"])}</td>'
                 f'<td class="num">{_fmt_cost(p["cost_usd"])}</td>'
                 f'<td class="muted">{p["last_active"]}</td>'
@@ -429,9 +545,9 @@ def index_html(heatmap: dict[str, float], projects: list[dict[str, Any]]) -> str
         table = (
             '<table class="data-table">'
             '<thead><tr>'
-            '<th>Project</th><th>Sessions</th><th>Turns</th>'
-            '<th>Files Edited</th><th>Commands</th>'
-            '<th>Tokens</th><th>Cost</th><th>Last Active</th>'
+            '<th>Project</th><th class="num">Sessions</th><th class="num">Turns</th>'
+            '<th class="num">Files Edited</th><th class="num">Commands</th>'
+            '<th class="num">Tokens</th><th class="num">Cost</th><th>Last Active</th>'
             '</tr></thead>'
             f'<tbody>{"".join(rows)}</tbody>'
             '</table>'
@@ -441,8 +557,7 @@ def index_html(heatmap: dict[str, float], projects: list[dict[str, Any]]) -> str
 
     body = """
 <header class="site-header">
-  <h1>c-daily insights</h1>
-  {nav}
+  <h1>Overview</h1>
 </header>
 <main>
   <section>
@@ -453,9 +568,9 @@ def index_html(heatmap: dict[str, float], projects: list[dict[str, Any]]) -> str
     <h2>Projects</h2>
     {table}
   </section>
-</main>""".format(calendar=calendar_html, table=table, nav=_nav("overview"))
+</main>""".format(calendar=calendar_html, table=table)
 
-    return _page("Overview", body)
+    return _page("Overview", body, "overview")
 
 
 # ---------------------------------------------------------------------------
@@ -468,10 +583,10 @@ def project_html(detail: dict[str, Any]) -> str:
 
     cards = (
         '<div class="stat-cards">'
-        f'<div class="stat-card"><div class="label">Sessions</div><div class="value">{st["sessions"]}</div></div>'
-        f'<div class="stat-card"><div class="label">Turns</div><div class="value">{st["turns"]}</div></div>'
-        f'<div class="stat-card"><div class="label">Files Edited</div><div class="value">{st["files_edited"]}</div></div>'
-        f'<div class="stat-card"><div class="label">Commands Run</div><div class="value">{st["commands_run"]}</div></div>'
+        f'<div class="stat-card"><div class="label">Sessions</div><div class="value">{_fmt_count(st["sessions"])}</div></div>'
+        f'<div class="stat-card"><div class="label">Turns</div><div class="value">{_fmt_count(st["turns"])}</div></div>'
+        f'<div class="stat-card"><div class="label">Files Edited</div><div class="value">{_fmt_count(st["files_edited"])}</div></div>'
+        f'<div class="stat-card"><div class="label">Commands Run</div><div class="value">{_fmt_count(st["commands_run"])}</div></div>'
         f'<div class="stat-card"><div class="label">Tokens</div><div class="value">{_fmt_tokens(st["total_tokens"])}</div></div>'
         f'<div class="stat-card"><div class="label">Total Cost</div><div class="value green">{_fmt_cost(st["cost_usd"])}</div></div>'
         '</div>'
@@ -487,9 +602,9 @@ def project_html(detail: dict[str, Any]) -> str:
                 f'<td>{s["date"]}</td>'
                 f'<td>{s["time"]}</td>'
                 f'<td class="muted"><a href="{href}">{first_msg}</a></td>'
-                f'<td class="num">{s["turns"]}</td>'
-                f'<td class="num">{s["files_edited"]}</td>'
-                f'<td class="num">{s["commands_run"]}</td>'
+                f'<td class="num">{_fmt_count(s["turns"])}</td>'
+                f'<td class="num">{_fmt_count(s["files_edited"])}</td>'
+                f'<td class="num">{_fmt_count(s["commands_run"])}</td>'
                 f'<td class="num">{_fmt_tokens(s["total_tokens"])}</td>'
                 f'<td class="num">{_fmt_cost(s["cost_usd"])}</td>'
                 f'</tr>'
@@ -498,8 +613,8 @@ def project_html(detail: dict[str, Any]) -> str:
             '<table class="data-table">'
             '<thead><tr>'
             '<th>Date</th><th>Time</th><th>First Message</th>'
-            '<th>Turns</th><th>Files</th><th>Cmds</th>'
-            '<th>Tokens</th><th>Cost</th>'
+            '<th class="num">Turns</th><th class="num">Files</th><th class="num">Cmds</th>'
+            '<th class="num">Tokens</th><th class="num">Cost</th>'
             '</tr></thead>'
             f'<tbody>{"".join(rows)}</tbody>'
             '</table>'
@@ -511,7 +626,6 @@ def project_html(detail: dict[str, Any]) -> str:
 <header class="site-header">
   <a class="back" href="/">← All projects</a>
   <h1>{name}</h1>
-  {nav}
 </header>
 <main>
   {cards}
@@ -519,9 +633,9 @@ def project_html(detail: dict[str, Any]) -> str:
     <h2>Sessions</h2>
     {table}
   </section>
-</main>""".format(name=_html_lib.escape(name), cards=cards, table=table, nav=_nav("overview"))
+</main>""".format(name=_html_lib.escape(name), cards=cards, table=table)
 
-    return _page(_html_lib.escape(name), body)
+    return _page(_html_lib.escape(name), body, "overview")
 
 
 # ---------------------------------------------------------------------------
@@ -586,7 +700,7 @@ def session_html(project_name: str, meta: "Any", diffs: "list[Any] | None" = Non
     session_meta_html = (
         '<div class="session-meta">'
         f'<span>Date: <strong>{date_str} {time_str}</strong></span>'
-        f'<span>Turns: <strong>{meta.turns}</strong></span>'
+        f'<span>Turns: <strong>{_fmt_count(meta.turns)}</strong></span>'
         f'<span>Tokens: <strong>{_fmt_tokens(meta.total_tokens)}</strong></span>'
         f'<span>Cost: <strong>{_fmt_cost(meta.cost_usd)}</strong></span>'
         '</div>'
@@ -637,7 +751,6 @@ def session_html(project_name: str, meta: "Any", diffs: "list[Any] | None" = Non
 <header class="site-header">
   <a class="back" href="{project_href}">← {project_name}</a>
   <h1>{date_str} {time_str}</h1>
-  {nav}
 </header>
 <main>
   {meta}
@@ -652,10 +765,9 @@ def session_html(project_name: str, meta: "Any", diffs: "list[Any] | None" = Non
         time_str=time_str,
         meta=session_meta_html,
         messages=messages_html,
-        nav=_nav("overview"),
     )
 
-    return _page(f"{_html_lib.escape(project_name)} / {date_str}", body)
+    return _page(f"{_html_lib.escape(project_name)} / {date_str}", body, "overview")
 
 
 # ---------------------------------------------------------------------------
@@ -664,7 +776,7 @@ def session_html(project_name: str, meta: "Any", diffs: "list[Any] | None" = Non
 
 def _totals_cards(t: dict[str, Any]) -> str:
     cards = [
-        ("Sessions", str(t["sessions"]), ""),
+        ("Sessions", _fmt_count(t["sessions"]), ""),
         ("Input Tokens", _fmt_tokens(t["input_tokens"]), ""),
         ("Output Tokens", _fmt_tokens(t["output_tokens"]), ""),
         ("Total Tokens", _fmt_tokens(t["total_tokens"]), ""),
@@ -683,7 +795,7 @@ def _totals_cards(t: dict[str, Any]) -> str:
 
 def _token_cells(r: dict[str, Any]) -> str:
     return (
-        f'<td class="num">{r["sessions"]}</td>'
+        f'<td class="num">{_fmt_count(r["sessions"])}</td>'
         f'<td class="num">{_fmt_tokens(r["input_tokens"])}</td>'
         f'<td class="num">{_fmt_tokens(r["output_tokens"])}</td>'
         f'<td class="num">{_fmt_tokens(r["total_tokens"])}</td>'
@@ -692,7 +804,8 @@ def _token_cells(r: dict[str, Any]) -> str:
 
 
 _TOKEN_HEADERS = (
-    "<th>Sessions</th><th>Input</th><th>Output</th><th>Total</th><th>Cost</th>"
+    '<th class="num">Sessions</th><th class="num">Input</th>'
+    '<th class="num">Output</th><th class="num">Total</th><th class="num">Cost</th>'
 )
 
 
@@ -736,7 +849,6 @@ def summary_html(rows: list[dict[str, Any]], view: str) -> str:
     body = f"""
 <header class="site-header">
   <h1>Summary</h1>
-  {_nav("summary")}
 </header>
 <main>
   {tabs}
@@ -745,7 +857,7 @@ def summary_html(rows: list[dict[str, Any]], view: str) -> str:
     {content}
   </section>
 </main>"""
-    return _page("Summary", body)
+    return _page("Summary", body, "summary")
 
 
 def breakdown_html(breakdown: dict[str, Any]) -> str:
@@ -773,7 +885,6 @@ def breakdown_html(breakdown: dict[str, Any]) -> str:
 <header class="site-header">
   <a class="back" href="{back}">← Summary</a>
   <h1>{period}</h1>
-  {_nav("summary")}
 </header>
 <main>
   {_totals_cards(breakdown["totals"])}
@@ -782,7 +893,7 @@ def breakdown_html(breakdown: dict[str, Any]) -> str:
     {table}
   </section>
 </main>"""
-    return _page(f"Summary {period}", body)
+    return _page(f"Summary {period}", body, "summary")
 
 
 # ---------------------------------------------------------------------------
@@ -794,7 +905,6 @@ def not_found_html(path: str) -> str:
 <header class="site-header">
   <a class="back" href="/">← Back</a>
   <h1>Not found</h1>
-  {_nav("")}
 </header>
 <main>
   <p class="empty">No page at <code>{_html_lib.escape(path)}</code></p>
