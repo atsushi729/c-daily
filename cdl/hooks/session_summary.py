@@ -68,6 +68,8 @@ _FIRST_MSG_PREVIEW_LEN = 100
 LOG_DIR = Path(os.environ.get("C_DAILY_LOG_DIR", Path.home() / ".daily-logs"))
 LOG_DIR_RAW = LOG_DIR / "raw"
 LOG_DIR_RAW.mkdir(parents=True, exist_ok=True)
+LOG_DIR.chmod(0o700)
+LOG_DIR_RAW.chmod(0o700)
 
 # ---------------------------------------------------------------------------
 # Read hook payload from stdin
@@ -252,6 +254,8 @@ if api_key and transcript_entries:
 # Step 5: Append the record to today's JSONL log
 # ---------------------------------------------------------------------------
 
-with open(outfile, "a", encoding="utf-8") as f:
+fd = os.open(outfile, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+os.fchmod(fd, 0o600)
+with os.fdopen(fd, "a", encoding="utf-8") as f:
     fcntl.flock(f.fileno(), fcntl.LOCK_EX)
     f.write(json.dumps(record, ensure_ascii=False) + "\n")

@@ -128,7 +128,11 @@ def generate(target_date: str, log_base: Path) -> Path:
     records = load_jsonl(raw_dir / f"{target_date}.jsonl")
     out = log_base / f"{target_date}.md"
     log_base.mkdir(parents=True, exist_ok=True)
-    out.write_text(build_md(target_date, records), encoding="utf-8")
+    log_base.chmod(0o700)
+    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(build_md(target_date, records))
     print(f"✅ {out} ({len(records)} records)")
     return out
 

@@ -2,6 +2,7 @@
 # cdl/cmd/install.py — cdl install subcommand
 import json
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -40,11 +41,21 @@ def run(lib_dir: Path, log_dir: Path) -> None:
 
     # --- Create directories ---
     (log_dir / "raw").mkdir(parents=True, exist_ok=True)
+    log_dir.chmod(0o700)
+    (log_dir / "raw").chmod(0o700)
+    for log_file in (log_dir / "raw").glob("*.jsonl"):
+        if log_file.is_file() and not log_file.is_symlink():
+            log_file.chmod(0o600)
+    for log_file in log_dir.glob("*.md"):
+        if log_file.is_file() and not log_file.is_symlink():
+            log_file.chmod(0o600)
     print(f"✅ Log directory: {log_dir}")
 
     # --- Copy hook scripts ---
     hooks_dir = log_dir / "scripts" / "hooks"
     hooks_dir.mkdir(parents=True, exist_ok=True)
+    (log_dir / "scripts").chmod(0o700)
+    hooks_dir.chmod(0o700)
     hook_src = lib_dir / "hooks" / "session_summary.py"
     hook_dst = hooks_dir / "session_summary.py"
     shutil.copy2(hook_src, hook_dst)
@@ -62,7 +73,7 @@ def run(lib_dir: Path, log_dir: Path) -> None:
                     "hooks": [
                         {
                             "type": "command",
-                            "command": f"python3 {hook_dst}",
+                            "command": f"python3 {shlex.quote(str(hook_dst))}",
                         }
                     ]
                 }
