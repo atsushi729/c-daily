@@ -125,6 +125,7 @@ def _build_session_meta(
     turns = 0
     total_input = 0
     total_output = 0
+    seen_msg_ids: set[str] = set()
     timestamps: list[str] = []
 
     for rec in records:
@@ -149,6 +150,12 @@ def _build_session_meta(
             msg = rec.get("message", {})
             if not isinstance(msg, dict):
                 continue
+            # One API response is logged as several lines sharing the same id and usage
+            msg_id = msg.get("id")
+            if msg_id:
+                if msg_id in seen_msg_ids:
+                    continue
+                seen_msg_ids.add(msg_id)
             usage = msg.get("usage", {})
             if isinstance(usage, dict):
                 total_input += usage.get("input_tokens", 0) or 0

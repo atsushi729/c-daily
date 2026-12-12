@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Web UI: `/summary` page with daily and monthly cost/token totals (input/output split) and per-project breakdown; heatmap days link to it
+- Web UI: cache per-transcript scan results so pages after the first load are fast
+
+### Fixed
+- Token and cost totals were inflated 2-3x: usage repeated across lines of the same
+  API response is now counted once per message id (web UI, TUI and daily report)
+
+### Changed
+- Decision summaries (transcript excerpts sent to the Anthropic API) now require
+  opting in with `C_DAILY_DECISION_SUMMARY=1`; previously any `ANTHROPIC_API_KEY`
+  in the environment enabled them. Re-run `cdl install` to update the deployed hook.
 
 ### Planned
 - Linux (systemd timer) support

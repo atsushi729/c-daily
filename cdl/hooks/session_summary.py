@@ -111,6 +111,7 @@ first_msg = ""
 turns = 0
 cost_usd = None
 total_tokens = 0
+seen_msg_ids: set[str] = set()
 
 for entry in transcript_entries:
     role = entry.get("type") or entry.get("role", "")
@@ -136,7 +137,13 @@ for entry in transcript_entries:
         entry.get("costUSD") or entry.get("cost_usd") or (msg_obj or {}).get("costUSD") or cost_usd
     )
 
+    # One API response is logged as several lines sharing the same id and usage
+    msg_id = (msg_obj or {}).get("id")
+    if role == "assistant" and msg_id in seen_msg_ids:
+        continue
     if role == "assistant":
+        if msg_id:
+            seen_msg_ids.add(msg_id)
         usage = (msg_obj or {}).get("usage") or entry.get("usage") or {}
         if isinstance(usage, dict):
             total_tokens += (usage.get("input_tokens") or 0) + (usage.get("output_tokens") or 0)
@@ -175,14 +182,17 @@ if cost_usd is not None:
     record["cost_usd"] = float(cost_usd)
 
 # ---------------------------------------------------------------------------
-# Step 4: Call Anthropic API for decision summary (optional)
+# Step 4: Call Anthropic API for decision summary (opt-in)
 #
-# Uses curl (subprocess) rather than `claude -p` to avoid triggering another
-# Stop hook → infinite recursion.  Requires ANTHROPIC_API_KEY env var.
+# Sends transcript excerpts to the API, so it runs only when the user opts in
+# with C_DAILY_DECISION_SUMMARY=1 and ANTHROPIC_API_KEY is set.
+# Uses a plain HTTP call rather than `claude -p` to avoid triggering another
+# Stop hook → infinite recursion.
 # ---------------------------------------------------------------------------
 
 api_key = os.environ.get("ANTHROPIC_API_KEY", "")
-if api_key and transcript_entries:
+opted_in = os.environ.get("C_DAILY_DECISION_SUMMARY") == "1"
+if opted_in and api_key and transcript_entries:
     try:
         messages: list[str] = []
         for entry in transcript_entries:

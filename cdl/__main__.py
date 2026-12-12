@@ -42,6 +42,9 @@ Short aliases (slash-style also accepted, e.g. /tui):
 
 Environment variables:
   C_DAILY_LOG_DIR   Log storage directory (default: ~/.daily-logs)
+  C_DAILY_DECISION_SUMMARY=1
+                    Send transcript excerpts to the Anthropic API for a
+                    decision summary (also needs ANTHROPIC_API_KEY)
 """)
 
 

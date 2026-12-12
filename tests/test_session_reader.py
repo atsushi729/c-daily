@@ -315,3 +315,22 @@ def test_load_session_meta_splits_input_output_tokens(tmp_path):
     assert meta.input_tokens == 110
     assert meta.output_tokens == 45
     assert meta.total_tokens == 155
+
+
+def test_load_session_meta_counts_each_message_id_once(tmp_path):
+    # Claude Code writes one line per content block, repeating the same usage
+    p = tmp_path / "dup.jsonl"
+    usage = {"input_tokens": 100, "output_tokens": 40}
+    lines = [
+        {"type": "user", "timestamp": "2026-12-01T10:00:00Z", "message": {"content": "hi"}},
+        {"type": "assistant", "timestamp": "2026-12-01T10:00:05Z",
+         "message": {"id": "msg_1", "usage": usage}},
+        {"type": "assistant", "timestamp": "2026-12-01T10:00:06Z",
+         "message": {"id": "msg_1", "usage": usage}},
+        {"type": "assistant", "timestamp": "2026-12-01T10:00:07Z",
+         "message": {"id": "msg_2", "usage": {"input_tokens": 1, "output_tokens": 2}}},
+    ]
+    p.write_text("\n".join(json.dumps(x) for x in lines))
+    meta = load_session_meta(p)
+    assert meta.input_tokens == 101
+    assert meta.output_tokens == 42
