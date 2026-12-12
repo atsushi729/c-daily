@@ -8,8 +8,9 @@ Routes:
 
 from __future__ import annotations
 
+import secrets
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from cdl.insights._templates import (
     index_html,
@@ -29,8 +30,35 @@ DEFAULT_PORT = 8765
 
 
 class _Handler(BaseHTTPRequestHandler):
+    access_token = ""
+
     def do_GET(self) -> None:
-        path = urlparse(self.path).path.rstrip("/") or "/"
+        host = self.headers.get("Host", "").split(":", 1)[0]
+        if host not in ("127.0.0.1", "localhost", "[::1]"):
+            self.send_error(403)
+            return
+        parsed = urlparse(self.path)
+        supplied = parse_qs(parsed.query).get("token", [""])[0]
+        if supplied and secrets.compare_digest(supplied, self.access_token):
+            self.send_response(302)
+            self.send_header(
+                "Set-Cookie", f"cdl_token={self.access_token}; HttpOnly; SameSite=Strict; Path=/"
+            )
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Location", parsed.path or "/")
+            self.end_headers()
+            return
+        cookie = self.headers.get("Cookie", "")
+        tokens = [
+            part.strip().partition("=")[2]
+            for part in cookie.split(";")
+            if part.strip().startswith("cdl_token=")
+        ]
+        if not any(secrets.compare_digest(token, self.access_token) for token in tokens):
+            self.send_error(403)
+            return
+        path = parsed.path.rstrip("/") or "/"
 
         if path == "/":
             heatmap = activity_heatmap()
@@ -39,7 +67,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_html(html)
 
         elif path.startswith("/project/"):
-            tail = unquote(path[len("/project/"):])
+            tail = unquote(path[len("/project/") :])
             # Route: /project/{name}/session/{session_id}
             if "/session/" in tail:
                 name, _, session_id = tail.partition("/session/")
@@ -65,6 +93,9 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(body)
 
@@ -73,10 +104,13 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
 
-def serve(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> None:
+def serve(
+    host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, access_token: str | None = None
+) -> None:
     """Start the server and block until KeyboardInterrupt."""
+    _Handler.access_token = access_token or secrets.token_urlsafe(32)
     server = HTTPServer((host, port), _Handler)
-    url = f"http://{host}:{port}"
+    url = f"http://{host}:{port}/?token={_Handler.access_token}"
     print(f"  cdl insights  →  {url}")
     print("  Press Ctrl+C to stop.")
     try:

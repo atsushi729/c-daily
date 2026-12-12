@@ -9,6 +9,7 @@ Public API:
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -135,16 +136,18 @@ def project_list(claude_dir: Path = CLAUDE_PROJECTS_DIR) -> list[dict[str, Any]]
     result = []
     for s in stats.values():
         last = s["last_active"].strftime("%Y-%m-%d") if s["last_active"] else "—"
-        result.append({
-            "name": s["name"],
-            "sessions": s["sessions"],
-            "turns": s["turns"],
-            "total_tokens": s["total_tokens"],
-            "cost_usd": s["cost_usd"],
-            "files_edited": len(s["files_edited"]),
-            "commands_run": s["commands_run"],
-            "last_active": last,
-        })
+        result.append(
+            {
+                "name": s["name"],
+                "sessions": s["sessions"],
+                "turns": s["turns"],
+                "total_tokens": s["total_tokens"],
+                "cost_usd": s["cost_usd"],
+                "files_edited": len(s["files_edited"]),
+                "commands_run": s["commands_run"],
+                "last_active": last,
+            }
+        )
     result.sort(key=lambda x: x["cost_usd"], reverse=True)
     return result
 
@@ -182,17 +185,19 @@ def project_detail(
             local_dt = _to_local(meta.start_time) if meta.start_time else None
             files, cmds = _extract_tool_stats(records)
 
-            sessions.append({
-                "session_id": meta.session_id,
-                "date": local_dt.strftime("%Y-%m-%d") if local_dt else "—",
-                "time": local_dt.strftime("%H:%M") if local_dt else "—",
-                "first_msg": meta.first_msg,
-                "turns": meta.turns,
-                "total_tokens": meta.total_tokens,
-                "cost_usd": meta.cost_usd,
-                "files_edited": len(files),
-                "commands_run": cmds,
-            })
+            sessions.append(
+                {
+                    "session_id": meta.session_id,
+                    "date": local_dt.strftime("%Y-%m-%d") if local_dt else "—",
+                    "time": local_dt.strftime("%H:%M") if local_dt else "—",
+                    "first_msg": meta.first_msg,
+                    "turns": meta.turns,
+                    "total_tokens": meta.total_tokens,
+                    "cost_usd": meta.cost_usd,
+                    "files_edited": len(files),
+                    "commands_run": cmds,
+                }
+            )
 
             agg["sessions"] += 1
             agg["turns"] += meta.turns
@@ -221,6 +226,8 @@ def session_messages(
     """Return a SessionMeta with messages loaded for the given session, or None."""
     if not claude_dir.is_dir():
         return None
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", session_id):
+        return None
 
     for project_path in claude_dir.iterdir():
         if not project_path.is_dir():
@@ -247,6 +254,8 @@ def session_data(
 ) -> tuple[SessionMeta, list[dict[str, Any]]] | None:
     """Return (SessionMeta with messages, diffs) for one session in a single JSONL pass."""
     if not claude_dir.is_dir():
+        return None
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", session_id):
         return None
 
     for project_path in claude_dir.iterdir():
