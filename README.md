@@ -14,6 +14,19 @@ A CLI tool that automatically records Claude Code sessions and generates daily M
 
 [Web UI Demo](https://github.com/user-attachments/assets/d93de088-492a-47e9-87cf-753465c50541)
 
+### Web UI Screenshots
+
+**Overview** — activity heatmap and per-project totals
+
+![Web UI overview](assets/web-overview.png)
+
+**Summary (daily)** — cost and tokens per day for the last 90 days
+
+![Web UI daily summary](assets/web-summary-daily.png)
+
+**Summary (monthly)** — cost and tokens per month
+
+![Web UI monthly summary](assets/web-summary-monthly.png)
 
 ## Overview
 
