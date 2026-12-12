@@ -5,11 +5,15 @@ Public API:
     activity_heatmap(days) -> dict[str, float]   {YYYY-MM-DD: cost_usd}
     project_list()         -> list[dict]          all projects, aggregated
     project_detail(name)   -> dict | None         single project + sessions
+    daily_summary(days)    -> list[dict]          per-day cost/token totals
+    monthly_summary()      -> list[dict]          per-month cost/token totals
+    period_breakdown(p)    -> dict | None         per-project totals for a day/month
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Iterator
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -59,18 +63,10 @@ def _to_local(dt: datetime) -> datetime:
     return dt
 
 
-def activity_heatmap(
-    days: int = 90,
-    claude_dir: Path = CLAUDE_PROJECTS_DIR,
-) -> dict[str, float]:
-    """Return {YYYY-MM-DD: cost_usd} for the last `days` days."""
-    end = date.today()
-    start = end - timedelta(days=days - 1)
-    result: dict[str, float] = {}
-
+def _iter_sessions(claude_dir: Path) -> Iterator[tuple[date, str, SessionMeta]]:
+    """Yield (local start date, project name, meta) for every session with a start time."""
     if not claude_dir.is_dir():
-        return result
-
+        return
     for project_path in claude_dir.iterdir():
         if not project_path.is_dir():
             continue
@@ -80,13 +76,111 @@ def activity_heatmap(
             meta = _build_session_meta(jsonl_path, records, project_name=proj_name)
             if meta is None or meta.start_time is None:
                 continue
-            d = _to_local(meta.start_time).date()
-            if d < start or d > end:
-                continue
-            ds = d.isoformat()
-            result[ds] = result.get(ds, 0.0) + meta.cost_usd
+            yield _to_local(meta.start_time).date(), proj_name, meta
+
+
+def activity_heatmap(
+    days: int = 90,
+    claude_dir: Path = CLAUDE_PROJECTS_DIR,
+) -> dict[str, float]:
+    """Return {YYYY-MM-DD: cost_usd} for the last `days` days."""
+    end = date.today()
+    start = end - timedelta(days=days - 1)
+    result: dict[str, float] = {}
+
+    for d, _, meta in _iter_sessions(claude_dir):
+        if d < start or d > end:
+            continue
+        ds = d.isoformat()
+        result[ds] = result.get(ds, 0.0) + meta.cost_usd
 
     return result
+
+
+def _empty_totals() -> dict[str, Any]:
+    return {
+        "sessions": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "cost_usd": 0.0,
+    }
+
+
+def _add_session(totals: dict[str, Any], meta: SessionMeta) -> None:
+    totals["sessions"] += 1
+    totals["input_tokens"] += meta.input_tokens
+    totals["output_tokens"] += meta.output_tokens
+    totals["total_tokens"] += meta.total_tokens
+    totals["cost_usd"] += meta.cost_usd
+
+
+def _group_rows(
+    items: Iterable[tuple[str, SessionMeta]],
+) -> list[dict[str, Any]]:
+    """Aggregate (key, meta) pairs into summary rows sorted by key descending."""
+    groups: dict[str, dict[str, Any]] = {}
+    for key, meta in items:
+        _add_session(groups.setdefault(key, _empty_totals()), meta)
+    return [{"key": k, **groups[k]} for k in sorted(groups, reverse=True)]
+
+
+def daily_summary(
+    days: int = 90,
+    claude_dir: Path = CLAUDE_PROJECTS_DIR,
+) -> list[dict[str, Any]]:
+    """Return per-day totals for the last `days` days, newest first."""
+    end = date.today()
+    start = end - timedelta(days=days - 1)
+    return _group_rows(
+        (d.isoformat(), meta)
+        for d, _, meta in _iter_sessions(claude_dir)
+        if start <= d <= end
+    )
+
+
+def monthly_summary(claude_dir: Path = CLAUDE_PROJECTS_DIR) -> list[dict[str, Any]]:
+    """Return per-month (YYYY-MM) totals over all sessions, newest first."""
+    return _group_rows((d.strftime("%Y-%m"), meta) for d, _, meta in _iter_sessions(claude_dir))
+
+
+def _parse_period(period: str) -> str | None:
+    """Return "day" or "month" for a valid YYYY-MM-DD / YYYY-MM string, else None."""
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", period):
+        try:
+            date.fromisoformat(period)
+        except ValueError:
+            return None
+        return "day"
+    if re.fullmatch(r"\d{4}-\d{2}", period) and 1 <= int(period[5:]) <= 12:
+        return "month"
+    return None
+
+
+def period_breakdown(
+    period: str,
+    claude_dir: Path = CLAUDE_PROJECTS_DIR,
+) -> dict[str, Any] | None:
+    """Return totals and per-project rows for one day or month, or None."""
+    kind = _parse_period(period)
+    if kind is None:
+        return None
+    fmt = "%Y-%m-%d" if kind == "day" else "%Y-%m"
+
+    totals = _empty_totals()
+    projects: dict[str, dict[str, Any]] = {}
+    for d, proj_name, meta in _iter_sessions(claude_dir):
+        if d.strftime(fmt) != period:
+            continue
+        _add_session(totals, meta)
+        _add_session(projects.setdefault(proj_name, _empty_totals()), meta)
+
+    if not totals["sessions"]:
+        return None
+
+    rows = [{"name": name, **t} for name, t in projects.items()]
+    rows.sort(key=lambda x: x["cost_usd"], reverse=True)
+    return {"period": period, "kind": kind, "totals": totals, "projects": rows}
 
 
 def project_list(claude_dir: Path = CLAUDE_PROJECTS_DIR) -> list[dict[str, Any]]:
