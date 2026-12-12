@@ -82,7 +82,7 @@ TOOL_RESULT_PREVIEW_LEN = 300  # max chars for inline tool result display
 # ---------------------------------------------------------------------------
 # Minimum supported Python version
 # ---------------------------------------------------------------------------
-MIN_PYTHON_VERSION = (3, 9)
+MIN_PYTHON_VERSION = (3, 10)
 
 
 def validate_date(value: str) -> None:

@@ -4,7 +4,7 @@ A CLI tool that automatically records Claude Code sessions and generates daily M
 
 [![CI](https://github.com/atsushi729/c-daily/actions/workflows/ci.yml/badge.svg)](https://github.com/atsushi729/c-daily/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 
 ### TUI Demo
 
@@ -88,7 +88,7 @@ export C_DAILY_LOG_DIR="$HOME/Documents/logs"
 ## Requirements
 
 - macOS 12+
-- Python 3.9+
+- Python 3.10+
 - Claude Code
 
 ## License

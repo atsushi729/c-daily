@@ -29,8 +29,8 @@ warn() { echo -e "${YELLOW}⚠️  $1${RESET}"; }
 
 command -v python3 &>/dev/null || fail "python3 is required: https://brew.sh → brew install python3"
 command -v git     &>/dev/null || fail "git is required"
-python3 -c "import sys; exit(0 if sys.version_info>=(3,9) else 1)" || \
-  fail "Python 3.9 or higher required (current: $(python3 --version))"
+python3 -c "import sys; exit(0 if sys.version_info>=(3,10) else 1)" || \
+  fail "Python 3.10 or higher required (current: $(python3 --version))"
 ok "Dependency check passed"
 
 # --- Install or update ---
