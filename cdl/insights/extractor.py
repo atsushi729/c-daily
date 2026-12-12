@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -63,8 +64,43 @@ def _to_local(dt: datetime) -> datetime:
     return dt
 
 
-def _iter_sessions(claude_dir: Path) -> Iterator[tuple[date, str, SessionMeta]]:
-    """Yield (local start date, project name, meta) for every session with a start time."""
+@dataclass(frozen=True)
+class _FileScan:
+    """Per-transcript aggregates kept in memory so unchanged files are not re-parsed."""
+
+    meta: SessionMeta
+    files_edited: frozenset[str]
+    commands_run: int
+
+
+# path -> ((mtime_ns, size), scan); lives for the server process
+_SCAN_CACHE: dict[Path, tuple[tuple[int, int], _FileScan | None]] = {}
+
+
+def _scan_file(path: Path, project_name: str) -> _FileScan | None:
+    """Return cached aggregates for one transcript, re-parsing only if it changed."""
+    try:
+        st = path.stat()
+    except OSError:
+        _SCAN_CACHE.pop(path, None)
+        return None
+    key = (st.st_mtime_ns, st.st_size)
+    cached = _SCAN_CACHE.get(path)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+
+    records = load_jsonl(path)
+    meta = _build_session_meta(path, records, project_name=project_name)
+    scan = None
+    if meta is not None:
+        files, cmds = _extract_tool_stats(records)
+        scan = _FileScan(meta=meta, files_edited=frozenset(files), commands_run=cmds)
+    _SCAN_CACHE[path] = (key, scan)
+    return scan
+
+
+def _iter_scans(claude_dir: Path) -> Iterator[tuple[str, _FileScan]]:
+    """Yield (project name, scan) for every readable transcript under claude_dir."""
     if not claude_dir.is_dir():
         return
     for project_path in claude_dir.iterdir():
@@ -72,11 +108,16 @@ def _iter_sessions(claude_dir: Path) -> Iterator[tuple[date, str, SessionMeta]]:
             continue
         proj_name = decode_project_name(project_path.name)
         for jsonl_path in project_path.glob("*.jsonl"):
-            records = load_jsonl(jsonl_path)
-            meta = _build_session_meta(jsonl_path, records, project_name=proj_name)
-            if meta is None or meta.start_time is None:
-                continue
-            yield _to_local(meta.start_time).date(), proj_name, meta
+            scan = _scan_file(jsonl_path, proj_name)
+            if scan is not None:
+                yield proj_name, scan
+
+
+def _iter_sessions(claude_dir: Path) -> Iterator[tuple[date, str, SessionMeta]]:
+    """Yield (local start date, project name, meta) for every session with a start time."""
+    for proj_name, scan in _iter_scans(claude_dir):
+        if scan.meta.start_time is not None:
+            yield _to_local(scan.meta.start_time).date(), proj_name, scan.meta
 
 
 def activity_heatmap(
@@ -190,42 +231,32 @@ def project_list(claude_dir: Path = CLAUDE_PROJECTS_DIR) -> list[dict[str, Any]]
 
     stats: dict[str, dict[str, Any]] = {}
 
-    for project_path in claude_dir.iterdir():
-        if not project_path.is_dir():
-            continue
-        proj_name = decode_project_name(project_path.name)
+    for proj_name, scan in _iter_scans(claude_dir):
+        meta = scan.meta
+        if proj_name not in stats:
+            stats[proj_name] = {
+                "name": proj_name,
+                "sessions": 0,
+                "turns": 0,
+                "total_tokens": 0,
+                "cost_usd": 0.0,
+                "files_edited": set(),
+                "commands_run": 0,
+                "last_active": None,
+            }
+        s = stats[proj_name]
+        s["sessions"] += 1
+        s["turns"] += meta.turns
+        s["total_tokens"] += meta.total_tokens
+        s["cost_usd"] += meta.cost_usd
 
-        for jsonl_path in project_path.glob("*.jsonl"):
-            records = load_jsonl(jsonl_path)
-            meta = _build_session_meta(jsonl_path, records, project_name=proj_name)
-            if meta is None:
-                continue
+        if meta.start_time is not None:
+            local_dt = _to_local(meta.start_time)
+            if s["last_active"] is None or local_dt > s["last_active"]:
+                s["last_active"] = local_dt
 
-            if proj_name not in stats:
-                stats[proj_name] = {
-                    "name": proj_name,
-                    "sessions": 0,
-                    "turns": 0,
-                    "total_tokens": 0,
-                    "cost_usd": 0.0,
-                    "files_edited": set(),
-                    "commands_run": 0,
-                    "last_active": None,
-                }
-            s = stats[proj_name]
-            s["sessions"] += 1
-            s["turns"] += meta.turns
-            s["total_tokens"] += meta.total_tokens
-            s["cost_usd"] += meta.cost_usd
-
-            if meta.start_time is not None:
-                local_dt = _to_local(meta.start_time)
-                if s["last_active"] is None or local_dt > s["last_active"]:
-                    s["last_active"] = local_dt
-
-            files, cmds = _extract_tool_stats(records)
-            s["files_edited"] |= files
-            s["commands_run"] += cmds
+        s["files_edited"] |= scan.files_edited
+        s["commands_run"] += scan.commands_run
 
     result = []
     for s in stats.values():

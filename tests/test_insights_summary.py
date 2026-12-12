@@ -295,3 +295,66 @@ def test_route_summary_requires_token(server):
     port, calls = server
     assert _get(port, "/summary", token=None) == 403
     assert calls == []
+
+
+# ---------------------------------------------------------------------------
+# Scan cache
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def load_counter(monkeypatch):
+    from cdl.insights import extractor as ex
+
+    monkeypatch.setattr(ex, "_SCAN_CACHE", {})
+    counter = {"n": 0}
+    real = ex.load_jsonl
+
+    def counting(path):
+        counter["n"] += 1
+        return real(path)
+
+    monkeypatch.setattr(ex, "load_jsonl", counting)
+    return counter
+
+
+def test_scan_cache_skips_unchanged_files(tmp_path, load_counter):
+    _write_session(tmp_path, PROJ_A, "s1", _noon(date.today()), 10, 1)
+    _write_session(tmp_path, PROJ_B, "s2", _noon(date.today()), 10, 1)
+
+    daily_summary(claude_dir=tmp_path)
+    monthly_summary(claude_dir=tmp_path)
+
+    assert load_counter["n"] == 2
+
+
+def test_scan_cache_rereads_modified_file(tmp_path, load_counter):
+    _write_session(tmp_path, PROJ_A, "s1", _noon(date.today()), 10, 1)
+    assert daily_summary(claude_dir=tmp_path)[0]["input_tokens"] == 10
+
+    _write_session(tmp_path, PROJ_A, "s1", _noon(date.today()), 12345, 1)
+
+    assert daily_summary(claude_dir=tmp_path)[0]["input_tokens"] == 12345
+    assert load_counter["n"] == 2
+
+
+def test_scan_cache_shared_with_project_list(tmp_path, load_counter):
+    from cdl.insights.extractor import activity_heatmap, project_list
+
+    _write_session(tmp_path, PROJ_A, "s1", _noon(date.today()), 10, 1)
+
+    activity_heatmap(claude_dir=tmp_path)
+    rows = project_list(claude_dir=tmp_path)
+
+    assert rows[0]["sessions"] == 1
+    assert load_counter["n"] == 1
+
+
+def test_scan_cache_forgets_deleted_file(tmp_path, load_counter):
+    _write_session(tmp_path, PROJ_A, "s1", _noon(date.today()), 10, 1)
+    daily_summary(claude_dir=tmp_path)
+
+    (tmp_path / PROJ_A / "s1.jsonl").unlink()
+
+    assert daily_summary(claude_dir=tmp_path) == []
+
