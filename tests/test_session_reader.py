@@ -293,3 +293,25 @@ class TestSessionMetaFormatters:
         assert len(result) == 10
         assert result[4] == "-"
         assert result[7] == "-"
+
+
+def test_load_session_meta_splits_input_output_tokens(tmp_path):
+    p = tmp_path / "abc.jsonl"
+    lines = [
+        {"type": "user", "timestamp": "2026-12-01T10:00:00Z", "message": {"content": "hi"}},
+        {
+            "type": "assistant",
+            "timestamp": "2026-12-01T10:00:05Z",
+            "message": {"usage": {"input_tokens": 100, "output_tokens": 40}},
+        },
+        {
+            "type": "assistant",
+            "timestamp": "2026-12-01T10:00:09Z",
+            "message": {"usage": {"input_tokens": 10, "output_tokens": 5}},
+        },
+    ]
+    p.write_text("\n".join(json.dumps(x) for x in lines))
+    meta = load_session_meta(p)
+    assert meta.input_tokens == 110
+    assert meta.output_tokens == 45
+    assert meta.total_tokens == 155

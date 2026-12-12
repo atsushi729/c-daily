@@ -36,6 +36,8 @@ class SessionMeta:
     total_tokens: int
     cost_usd: float
     start_time: datetime | None
+    input_tokens: int = 0
+    output_tokens: int = 0
     messages: list[MessageRecord] = field(default_factory=list)
     messages_loaded: bool = False
 

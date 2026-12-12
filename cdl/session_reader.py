@@ -176,6 +176,8 @@ def _build_session_meta(
         total_tokens=total_tokens,
         cost_usd=cost_usd,
         start_time=start_time,
+        input_tokens=total_input,
+        output_tokens=total_output,
     )
 
 
