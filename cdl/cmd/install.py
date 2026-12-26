@@ -117,8 +117,7 @@ def run(lib_dir: Path, log_dir: Path) -> None:
     <array>
         <string>{python_path}</string>
         <string>-m</string>
-        <string>cdl</string>
-        <string>today</string>
+        <string>cdl.aggregate</string>
     </array>
     <key>StartCalendarInterval</key>
     <dict>

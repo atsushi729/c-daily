@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   API response is now counted once per message id (web UI, TUI and daily report)
 
 ### Changed
+- The nightly launchd job now only generates the daily report and no longer opens it;
+  re-run `cdl install` to update an existing setup
 - Decision summaries (transcript excerpts sent to the Anthropic API) now require
   opting in with `C_DAILY_DECISION_SUMMARY=1`; previously any `ANTHROPIC_API_KEY`
   in the environment enabled them. Re-run `cdl install` to update the deployed hook.
